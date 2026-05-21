@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>五子棋</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: #f2f2f2;
+      color: #222;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 2rem;
+    }
+
+    .status {
+      margin-bottom: 16px;
+      font-size: 1.1rem;
+      color: #333;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(15, 36px);
+      grid-template-rows: repeat(15, 36px);
+      gap: 1px;
+      background: #666;
+      border: 4px solid #7a4d2a;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    }
+
+    .cell {
+      width: 36px;
+      height: 36px;
+      background: #f1d9a7;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .cell:hover {
+      background: #fadf91;
+    }
+
+    .cell::before {
+      content: "";
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: transparent;
+      transition: background 0.15s;
+    }
+
+    .cell.black::before {
+      background: radial-gradient(circle at 30% 30%, #333, #000);
+    }
+
+    .cell.white::before {
+      background: radial-gradient(circle at 30% 30%, #f8f8f8, #bbb);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+
+    .controls {
+      margin-top: 18px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      background: #4a90e2;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    button:hover {
+      background: #3c7ccf;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .board {
+        grid-template-columns: repeat(15, 26px);
+        grid-template-rows: repeat(15, 26px);
+      }
+      .cell {
+        width: 26px;
+        height: 26px;
+      }
+      .cell::before {
+        width: 22px;
+        height: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>五子棋</h1>
+  <div class="status" id="status">黑方先手</div>
+  <div class="board" id="board"></div>
+  <div class="controls">
+    <button id="resetBtn">重新开始</button>
+    <button id="switchBtn">切换棋子</button>
+  </div>
+
+  <script>
+    const BOARD_SIZE = 15;
+    const boardElement = document.getElementById("board");
+    const statusElement = document.getElementById("status");
+    const resetBtn = document.getElementById("resetBtn");
+    const switchBtn = document.getElementById("switchBtn");
+
+    let board = [];
+    let current = 1;
+    let gameOver = false;
+
+    function createBoard() {
+      boardElement.innerHTML = "";
+      board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+
+      for (let row = 0; row < BOARD_SIZE; row++) {
+        for (let col = 0; col < BOARD_SIZE; col++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          cell.addEventListener("click", onCellClick);
+          boardElement.appendChild(cell);
+        }
+      }
+      current = 1;
+      gameOver = false;
+      updateStatus();
+    }
+
+    function onCellClick(event) {
+      if (gameOver) return;
+      const row = Number(event.currentTarget.dataset.row);
+      const col = Number(event.currentTarget.dataset.col);
+      if (board[row][col] !== 0) return;
+
+      board[row][col] = current;
+      event.currentTarget.classList.add(current === 1 ? "black" : "white");
+
+      if (checkWin(row, col)) {
+        gameOver = true;
+        statusElement.textContent = `${current === 1 ? "黑方" : "白方"} 赢了！`;
+        return;
+      }
+
+      if (isBoardFull()) {
+        gameOver = true;
+        statusElement.textContent = "平局，棋盘已满。";
+        return;
+      }
+
+      current = current === 1 ? 2 : 1;
+      updateStatus();
+    }
+
+    function updateStatus() {
+      statusElement.textContent = gameOver
+        ? statusElement.textContent
+        : `${current === 1 ? "黑方" : "白方"} 轮到下棋`;
+    }
+
+    function isBoardFull() {
+      return board.every(row => row.every(cell => cell !== 0));
+    }
+
+    function checkWin(row, col) {
+      return (
+        countInDirection(row, col, 0, 1) + countInDirection(row, col, 0, -1) - 1 >= 5 ||
+        countInDirection(row, col, 1, 0) + countInDirection(row, col, -1, 0) - 1 >= 5 ||
+        countInDirection(row, col, 1, 1) + countInDirection(row, col, -1, -1) - 1 >= 5 ||
+        countInDirection(row, col, 1, -1) + countInDirection(row, col, -1, 1) - 1 >= 5
+      );
+    }
+
+    function countInDirection(row, col, dRow, dCol) {
+      let count = 0;
+      let r = row;
+      let c = col;
+      while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === current) {
+        count++;
+        r += dRow;
+        c += dCol;
+      }
+      return count;
+    }
+
+    resetBtn.addEventListener("click", createBoard);
+    switchBtn.addEventListener("click", () => {
+      if (gameOver) return;
+      current = current === 1 ? 2 : 1;
+      updateStatus();
+    });
+
+    createBoard();
+  </script>
+</body>
+</html>
